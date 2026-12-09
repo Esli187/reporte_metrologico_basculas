@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2035">
+<title>CONTROL METROLOGICO DIARIO EN BASCULAS DE PLANTA</title>
+<link rel="stylesheet" href="css/style.css?v=1.1">
+</head>
+<body>
+<main>
+  <header>
+    <img src="./img/logo.png" alt="Logo" onerror="this.hidden=true">
+    <h1>CONTROL METROLOGICO DIARIO EN BASCULAS DE PLANTA</h1>
+  </header>
+
+  <form id="f" autocomplete="off">
+    <div class="card grid">
+      <div class="grid dos">
+        <label>Semana N° <input id="semana" type="number" inputmode="numeric" min="1" max="53" required></label>
+        <label>Del <input id="del" type="date" required></label>
+      </div>
+      <label>Al <input id="al" type="date" required></label>
+      <label>Responsable de verificación <input id="responsable" required autocomplete="name"></label>
+    </div>
+
+    <p class="ayuda">Elige el día y llena Real (R) para cada báscula. La variación (V) se calcula sola contra el peso programado, y puedes corregirla. Los días vacíos se pueden llenar después.</p>
+    <div class="dias" id="dias"></div>
+
+    <div id="equipos"></div>
+
+    <input type="hidden" id="clave" value="reporte_galpon*">
+
+    <button type="submit" class="enviar" id="enviar">Enviar verificación</button>
+    <p id="estado" role="status"></p>
+    <div style="text-align:center"><button type="button" class="enlace" id="btn-nueva">Empezar una semana nueva (solo limpia este formulario; el historial en la hoja no se borra)</button></div>
+  </form>
+
+  <!-- Aparece después de enviar -->
+  <section id="compartir" class="card compartir" hidden>
+    <strong>Compartir esta verificación por WhatsApp</strong>
+    <p id="compartir-estado">Preparando imagen y PDF…</p>
+    <div class="acciones">
+      <button type="button" id="btn-img" disabled>🖼️ Compartir imagen</button>
+      <button type="button" id="btn-pdf" disabled>📄 Compartir PDF</button>
+      <button type="button" id="btn-texto" class="wa" hidden>💬 Enviar resumen en texto al número de destino</button>
+    </div>
+    <button type="button" id="btn-cerrar" class="enlace">Cerrar</button>
+  </section>
+</main>
+
+<script src="js/script.js?v=1.0"></script>
+</body>
+</html>
