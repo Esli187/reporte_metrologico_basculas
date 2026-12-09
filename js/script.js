@@ -3,7 +3,7 @@
 const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbx3HaFY9WsbhmZRVXP07FCCoznECFaiy867mFdco_bqFjIw2UxE3xfxMo6uFFLnnThN/exec';
 
 // Logo para la imagen/PDF (ruta relativa a index.html). Si no existe, se genera sin logo.
-const LOGO = '../img/logo.png';
+const LOGO = './img/logo.png';
 
 // Títulos de la imagen/PDF
 const TITULO = 'CONTROL METROLOGICO DIARIO EN BASCULAS DE PLANTA';
@@ -25,14 +25,12 @@ const EQUIPOS = [
   { op: 'REEMPAQUE', nombre: 'BASCULA DE PISO' },
   { op: 'MICROSS', nombre: 'BASCULA DE PISO' },
 ];
-const DIAS = [['lunes', 'Lunes', 'Lun'], ['martes', 'Martes', 'Mar'], ['miercoles', 'Miércoles', 'Mié'],
-              ['jueves', 'Jueves', 'Jue'], ['viernes', 'Viernes', 'Vie'], ['sabado', 'Sábado', 'Sáb']];
 // =========================================================
 
 const $ = (id) => document.getElementById(id);
 const f = $('f');
 const CLAVE = $('clave').value;
-const BORRADOR = 'borrador_basculas';
+const BORRADOR = 'borrador_basculas_v2';
 
 const el = (tag, props = {}, ...hijos) => {
   const n = document.createElement(tag);
@@ -74,25 +72,14 @@ function fijarSemana(lunes) {
 }
 
 // ----------------------------- Formulario -----------------------------
-let diaActual = DIAS[0][0];
-
-function recalcularV(card, dia) {
-  const r = card.querySelector(`[data-d="${dia}"] [data-k="r"]`);
-  const v = card.querySelector(`[data-d="${dia}"] [data-k="v"]`);
+function recalcularV(card) {
+  const r = card.querySelector('[data-k="r"]'), v = card.querySelector('[data-k="v"]');
   if (v.dataset.manual === '1') return;
   const real = numero(r.value), peso = numero(card.querySelector('.peso input').value);
   v.value = (r.value.trim() !== '' && !isNaN(real) && !isNaN(peso)) ? String(Math.round((real - peso) * 100) / 100).replace('.', ',') : '';
 }
 
 function construir() {
-  const barra = $('dias');
-  DIAS.forEach(([k, largo, corto]) => {
-    const b = el('button', { type: 'button', textContent: corto, title: largo });
-    b.dataset.d = k;
-    b.addEventListener('click', () => elegirDia(k));
-    barra.append(b);
-  });
-
   const cont = $('equipos');
   let grupo = null, opActual = null;
   EQUIPOS.forEach((e, i) => {
@@ -107,44 +94,18 @@ function construir() {
 
     const peso = el('input', { type: 'number', inputMode: 'decimal', step: 'any', placeholder: 'Peso prog.' });
     peso.setAttribute('aria-label', 'Peso programado de ' + e.op + ' ' + e.nombre);
-    peso.addEventListener('input', () => DIAS.forEach(([k]) => recalcularV(card, k)));
+    peso.addEventListener('input', () => recalcularV(card));
     card.append(el('label', { className: 'peso' }, el('span', { textContent: 'Peso programado' }), peso));
 
-    DIAS.forEach(([k, largo]) => {
-      const bloque = el('div', { className: 'rv' });
-      bloque.dataset.d = k;
-      const r = el('input', { type: 'number', inputMode: 'decimal', step: 'any', placeholder: 'Real' });
-      r.dataset.k = 'r'; r.setAttribute('aria-label', 'Real ' + largo + ' ' + e.nombre);
-      const v = el('input', { type: 'text', inputMode: 'text', placeholder: 'Var.' });   // texto: permite el signo "-"
-      v.dataset.k = 'v'; v.setAttribute('aria-label', 'Variación ' + largo + ' ' + e.nombre);
-      r.addEventListener('input', () => recalcularV(card, k));
-      v.addEventListener('input', () => { v.dataset.manual = v.value.trim() !== '' ? '1' : '0'; if (v.dataset.manual === '0') recalcularV(card, k); });
-      bloque.append(el('label', {}, el('span', { textContent: 'R:' }), r), el('label', {}, el('span', { textContent: 'V:' }), v));
-      card.append(bloque);
-    });
-
-    const obs = el('input', { className: 'obs', type: 'text', placeholder: 'Obs. / Firma', maxLength: 200 });
-    obs.dataset.k = 'obs';
-    card.append(obs);
+    const r = el('input', { type: 'number', inputMode: 'decimal', step: 'any', placeholder: 'Peso real' });
+    r.dataset.k = 'r'; r.setAttribute('aria-label', 'Peso real ' + e.nombre);
+    const v = el('input', { type: 'text', inputMode: 'text', placeholder: 'Variación' });   // texto: permite el signo "-"
+    v.dataset.k = 'v'; v.setAttribute('aria-label', 'Variación ' + e.nombre);
+    r.addEventListener('input', () => recalcularV(card));
+    v.addEventListener('input', () => { v.dataset.manual = v.value.trim() !== '' ? '1' : '0'; if (v.dataset.manual === '0') recalcularV(card); });
+    card.append(el('div', { className: 'rv' },
+      el('label', {}, el('span', { textContent: 'R:' }), r), el('label', {}, el('span', { textContent: 'V:' }), v)));
     grupo.append(card);
-  });
-  elegirDia(DIAS[0][0]);
-}
-
-function elegirDia(k) {
-  diaActual = k;
-  document.querySelectorAll('#dias button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === k)));
-  document.querySelectorAll('.eq .rv').forEach((b) => { b.hidden = b.dataset.d !== k; });
-  marcarPuntos();
-}
-
-function marcarPuntos() {
-  DIAS.forEach(([k]) => {
-    const tiene = [...document.querySelectorAll(`.eq .rv[data-d="${k}"] input`)].some((i) => i.value.trim() !== '');
-    const b = document.querySelector(`#dias button[data-d="${k}"]`);
-    const p = b.querySelector('.punto');
-    if (tiene && !p) b.append(el('span', { className: 'punto', textContent: '●' }));
-    if (!tiene && p) p.remove();
   });
 }
 
@@ -154,13 +115,10 @@ function leer() {
     responsable: $('responsable').value.trim(), equipos: [],
   };
   document.querySelectorAll('.eq').forEach((card, i) => {
-    const e = { op: EQUIPOS[i].op, equipo: EQUIPOS[i].nombre, peso: card.querySelector('.peso input').value.trim(),
-                obs: card.querySelector('[data-k="obs"]').value.trim(), dias: {} };
-    DIAS.forEach(([k]) => {
-      e.dias[k] = { r: card.querySelector(`[data-d="${k}"] [data-k="r"]`).value.trim(),
-                    v: card.querySelector(`[data-d="${k}"] [data-k="v"]`).value.trim() };
-    });
-    d.equipos.push(e);
+    d.equipos.push({ op: EQUIPOS[i].op, equipo: EQUIPOS[i].nombre,
+      peso: card.querySelector('.peso input').value.trim(),
+      r: card.querySelector('[data-k="r"]').value.trim(),
+      v: card.querySelector('[data-k="v"]').value.trim() });
   });
   return d;
 }
@@ -172,18 +130,13 @@ function aplicar(d) {
     const card = document.querySelectorAll('.eq')[i];
     if (!card) return;
     card.querySelector('.peso input').value = e.peso || '';
-    card.querySelector('[data-k="obs"]').value = e.obs || '';
-    DIAS.forEach(([k]) => {
-      const r = card.querySelector(`[data-d="${k}"] [data-k="r"]`), v = card.querySelector(`[data-d="${k}"] [data-k="v"]`);
-      const x = (e.dias || {})[k] || {};
-      r.value = x.r || ''; v.value = x.v || ''; v.dataset.manual = '0';
-      if (v.value) {                                  // si no coincide con el cálculo, fue escrita a mano
-        const esperado = v.value; v.value = ''; recalcularV(card, k);
-        if (v.value !== esperado) { v.value = esperado; v.dataset.manual = '1'; }
-      }
-    });
+    const r = card.querySelector('[data-k="r"]'), v = card.querySelector('[data-k="v"]');
+    r.value = e.r || ''; v.value = e.v || ''; v.dataset.manual = '0';
+    if (v.value) {                                    // si no coincide con el cálculo, fue escrita a mano
+      const esperado = v.value; v.value = ''; recalcularV(card);
+      if (v.value !== esperado) { v.value = esperado; v.dataset.manual = '1'; }
+    }
   });
-  marcarPuntos();
 }
 
 function guardarBorrador() {
@@ -192,7 +145,7 @@ function guardarBorrador() {
 function cargarBorrador() {
   try { const t = localStorage.getItem(BORRADOR); return t ? JSON.parse(t) : null; } catch (e) { return null; }
 }
-f.addEventListener('input', () => { marcarPuntos(); guardarBorrador(); });
+f.addEventListener('input', guardarBorrador);
 $('del').addEventListener('change', () => {
   const v = $('del').value;
   if (!v) return;
@@ -205,7 +158,6 @@ function nuevaSemana() {
   f.reset();
   document.querySelectorAll('.eq .rv [data-k="v"]').forEach((v) => { v.dataset.manual = '0'; });
   fijarSemana(lunesDe(new Date()));
-  marcarPuntos();
   try { localStorage.removeItem(BORRADOR); } catch (e) { /* ignorar */ }
   $('compartir').hidden = true;
   mostrar('');
@@ -224,8 +176,8 @@ f.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   if (URL_SCRIPT.startsWith('PEGAR')) { mostrar('Falta configurar la URL del Web App en js/script.js', true); return; }
   const datos = leer();
-  const hayDatos = datos.equipos.some((e) => e.peso || e.obs || Object.values(e.dias).some((x) => x.r || x.v));
-  if (!hayDatos) { mostrar('⚠️ No hay valores escritos para enviar.', true); return; }
+  const hayDatos = datos.equipos.some((e) => e.r || e.v);
+  if (!hayDatos) { mostrar('⚠️ Escribe el peso real de al menos una báscula.', true); return; }
   const boton = $('enviar');
   boton.disabled = true;
   $('compartir').hidden = true;
@@ -247,8 +199,8 @@ f.addEventListener('submit', async (ev) => {
   }
 });
 
-// ============ COMPARTIR: imagen y PDF (horizontal, como el formato en papel) ============
-const ANCHO = 1400;
+// ============ COMPARTIR: imagen y PDF (vertical) ============
+const ANCHO = 900;
 const COLOR = { azul: '#0f2035', verde: '#2ecc71', fondo: '#eef1f5', tarjeta: '#ffffff',
                 texto: '#14212e', gris: '#6b7a90', linea: '#c9d1db' };
 const FUENTE = '"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -309,64 +261,58 @@ function pintar(ctx, d, dibujar) {
   };
   let y = M;
 
-  // --- Encabezado con logo ---
-  const altoEnc = 108, cw = 150, cx = M + 14;
+  // --- Encabezado con logo y título (se parte en líneas si es largo) ---
+  const cw = 150, cx = M + 14;
+  const xT = logoImg ? cx + cw + 24 : M + 28;
+  fuente(32, 'bold');
+  const lT = envolver(ctx, TITULO, M + U - 20 - xT);
+  const altoEnc = Math.max(108, lT.length * 38 + (EMPRESA ? 36 : 0) + 34);
   rect(M, y, U, altoEnc + 5, 16, COLOR.verde);
   rect(M, y, U, altoEnc, 16, COLOR.azul);
-  let xT = M + 28;
   if (logoImg) {
-    const ch = 80, cy = y + (altoEnc - ch) / 2;
+    const ch = Math.min(altoEnc - 28, 90), cy = y + (altoEnc - ch) / 2;
     rect(cx, cy, cw, ch, 10, '#ffffff');
     if (dibujar) {
       const esc = Math.min((cw - 16) / logoImg.naturalWidth, (ch - 16) / logoImg.naturalHeight);
       const lw = logoImg.naturalWidth * esc, lh = logoImg.naturalHeight * esc;
       ctx.drawImage(logoImg, cx + (cw - lw) / 2, cy + (ch - lh) / 2, lw, lh);
     }
-    xT = cx + cw + 24;
   }
-  fuente(40, 'bold'); texto(TITULO, xT, y + (EMPRESA ? 38 : altoEnc / 2), '#ffffff');
-  if (EMPRESA) { fuente(22); texto(EMPRESA, xT, y + 78, '#b8c4d4'); }
+  const bloqueAlto = lT.length * 38 + (EMPRESA ? 30 : 0);
+  let yt = y + (altoEnc - bloqueAlto) / 2 + 19;
+  fuente(32, 'bold');
+  lT.forEach((l) => { texto(l, xT, yt, '#ffffff'); yt += 38; });
+  if (EMPRESA) { fuente(20); texto(EMPRESA, xT, yt + 2, '#b8c4d4'); }
   y += altoEnc + 5 + 16;
 
   // --- Semana, fechas, responsable ---
   const info = [['Semana N°', String(d.semana || '')], ['Del', ddmmaaaa(d.del)], ['Al', ddmmaaaa(d.al)], ['Responsable de verificación', d.responsable]];
-  const anchos = [200, 230, 230, U - 24 - 200 - 230 - 230];
-  fuente(26, 'bold');
-  const lins = info.map((c, i) => envolver(ctx, c[1], anchos[i] - 16));
-  const altoInfo = 16 + 24 + Math.max(...lins.map((l) => l.length)) * 32 + 14;
+  const anchos = [150, 170, 170, U - 28 - 150 - 170 - 170];
+  fuente(24, 'bold');
+  const lins = info.map((c, i) => envolver(ctx, c[1], anchos[i] - 14));
+  const altoInfo = 16 + 24 + Math.max(...lins.map((l) => l.length)) * 30 + 14;
   rect(M, y, U, altoInfo, 14, COLOR.tarjeta);
   let xi = M + 14;
   info.forEach((c, i) => {
-    fuente(17); texto(c[0], xi, y + 27, COLOR.gris);
-    fuente(26, 'bold');
-    lins[i].forEach((l, k) => texto(l, xi, y + 16 + 24 + k * 32 + 16, COLOR.texto));
+    fuente(16); texto(c[0], xi, y + 27, COLOR.gris);
+    fuente(24, 'bold');
+    lins[i].forEach((l, k) => texto(l, xi, y + 16 + 24 + k * 30 + 15, COLOR.texto));
     xi += anchos[i];
   });
   y += altoInfo + 16;
 
-  // --- Tabla ---
-  const wOp = 150, wEq = 170, wPeso = 90, wDia = 118, wObs = U - wOp - wEq - wPeso - 6 * wDia;
-  const xOp = M, xEq = xOp + wOp, xPeso = xEq + wEq, xDia0 = xPeso + wPeso, xObs = xDia0 + 6 * wDia;
-  const altoCab = 62;
+  // --- Tabla: Operación | Equipo | Peso prog. | Real (R) | Variación (V) ---
+  const wOp = 190, wEq = 230, wPeso = 130, wR = 145, wV = U - wOp - wEq - wPeso - wR;
+  const xOp = M, xEq = xOp + wOp, xPeso = xEq + wEq, xR = xPeso + wPeso, xV = xR + wR;
+  const altoCab = 52;
   rect(M, y, U, altoCab, 12, COLOR.azul);
-  fuente(18, 'bold');
-  texto('OPERACIÓN', xOp + wOp / 2, y + altoCab / 2, '#ffffff', 'center');
-  texto('EQUIPO', xEq + wEq / 2, y + altoCab / 2, '#ffffff', 'center');
-  texto('PESO PROG.', xPeso + wPeso / 2, y + altoCab / 2, '#ffffff', 'center');
-  DIAS.forEach(([, largo], i) => {
-    fuente(18, 'bold'); texto(largo.toUpperCase(), xDia0 + i * wDia + wDia / 2, y + 22, '#ffffff', 'center');
-    fuente(14); texto('(Real / Var.)', xDia0 + i * wDia + wDia / 2, y + 46, '#c9d3e0', 'center');
-  });
-  fuente(18, 'bold'); texto('OBS. / FIRMA', xObs + wObs / 2, y + altoCab / 2, '#ffffff', 'center');
+  fuente(17, 'bold');
+  [['OPERACIÓN', xOp, wOp], ['EQUIPO', xEq, wEq], ['PESO PROG.', xPeso, wPeso], ['REAL (R)', xR, wR], ['VARIACIÓN (V)', xV, wV]]
+    .forEach(([t, x, w]) => texto(t, x + w / 2, y + altoCab / 2, '#ffffff', 'center'));
   y += altoCab;
 
-  // Altos de fila (según el texto que se parte en varias líneas)
-  fuente(16);
-  const filas = d.equipos.map((e) => {
-    const lEq = envolver(ctx, e.equipo, wEq - 16).length;
-    const lObs = envolver(ctx, e.obs, wObs - 16).length;
-    return Math.max(68, lEq * 21 + 16, lObs * 21 + 16);
-  });
+  fuente(17);
+  const filas = d.equipos.map((e) => Math.max(54, envolver(ctx, e.equipo, wEq - 16).length * 22 + 16));
   const altoTabla = filas.reduce((s, h) => s + h, 0);
   rect(M, y, U, altoTabla, 0, COLOR.tarjeta);
 
@@ -376,43 +322,33 @@ function pintar(ctx, d, dibujar) {
     const ultimoGrupo = i === d.equipos.length - 1 || d.equipos[i + 1].op !== e.op;
     const primeroGrupo = i === 0 || d.equipos[i - 1].op !== e.op;
 
-    fuente(16, 'normal', 'italic');
+    fuente(17, 'normal', 'italic');
     envolver(ctx, e.equipo, wEq - 16).forEach((l, k, arr) =>
-      texto(l, xEq + wEq / 2, yy + h / 2 - ((arr.length - 1) * 21) / 2 + k * 21, COLOR.texto, 'center'));
-    fuente(17); texto(ver(e.peso), xPeso + wPeso / 2, yy + h / 2, COLOR.texto, 'center');
+      texto(l, xEq + wEq / 2, yy + h / 2 - ((arr.length - 1) * 22) / 2 + k * 22, COLOR.texto, 'center'));
+    fuente(19);
+    texto(ver(e.peso), xPeso + wPeso / 2, yy + h / 2, COLOR.texto, 'center');
+    fuente(19, 'bold');
+    texto(ver(e.r), xR + wR / 2, yy + h / 2, COLOR.texto, 'center');
+    texto(ver(e.v), xV + wV / 2, yy + h / 2, COLOR.texto, 'center');
 
-    DIAS.forEach(([k], j) => {
-      const x = xDia0 + j * wDia, v = e.dias[k] || {};
-      const r = ver(v.r), vv = ver(v.v);
-      fuente(17);
-      texto('R: ' + r, x + 10, yy + h / 4, r ? COLOR.texto : COLOR.gris);
-      texto('V: ' + vv, x + 10, yy + (3 * h) / 4, vv ? COLOR.texto : COLOR.gris);
-      linea(x, yy + h / 2, x + wDia, yy + h / 2, '#e3e8ee');
-    });
-
-    fuente(16);
-    envolver(ctx, e.obs, wObs - 16).forEach((l, k) => texto(l, xObs + 8, yy + 20 + k * 21, COLOR.texto));
-
-    // Operación (celda combinada por grupo)
-    if (primeroGrupo) {
+    if (primeroGrupo) {                               // operación: celda combinada por grupo
       let n = 1;
       while (i + n < d.equipos.length && d.equipos[i + n].op === e.op) n++;
       const hGrupo = filas.slice(i, i + n).reduce((s, x) => s + x, 0);
-      fuente(17, 'bold', 'italic');
+      fuente(18, 'bold', 'italic');
       envolver(ctx, e.op, wOp - 16).forEach((l, k, arr) =>
-        texto(l, xOp + wOp / 2, yy + hGrupo / 2 - ((arr.length - 1) * 22) / 2 + k * 22, COLOR.texto, 'center'));
+        texto(l, xOp + wOp / 2, yy + hGrupo / 2 - ((arr.length - 1) * 23) / 2 + k * 23, COLOR.texto, 'center'));
     }
     yy += h;
     linea(xEq, yy, M + U, yy);
     if (ultimoGrupo) linea(xOp, yy, xEq, yy);
   });
-  [xEq, xPeso, xDia0, ...DIAS.map((_, j) => xDia0 + (j + 1) * wDia), M + U].forEach((x) => linea(x, y, x, y + altoTabla));
-  linea(xOp, y, xOp, y + altoTabla);
+  [xOp, xEq, xPeso, xR, xV, M + U].forEach((x) => linea(x, y, x, y + altoTabla));
   y += altoTabla + 18;
 
   const n = new Date(), dos = (v) => String(v).padStart(2, '0');
   const ahora = dos(n.getDate()) + '/' + dos(n.getMonth() + 1) + '/' + n.getFullYear() + ' ' + dos(n.getHours()) + ':' + dos(n.getMinutes());
-  fuente(15);
+  fuente(14);
   texto((EMPRESA ? EMPRESA + ' · ' : '') + 'Generado el ' + ahora, ANCHO / 2, y + 8, COLOR.gris, 'center');
   return y + 30;
 }
@@ -436,9 +372,9 @@ const aBlob = (lienzo, tipo, calidad) => new Promise((ok, fallo) => {
   lienzo.toBlob((b) => (b ? ok(b) : fallo(new Error('No se pudo crear el archivo'))), tipo, calidad);
 });
 
-/** PDF de una página (horizontal) que contiene la imagen JPEG, sin librerías externas. */
+/** PDF de una página que contiene la imagen JPEG, sin librerías externas. */
 function armarPdf(jpeg, ancho, alto) {
-  const pt = 842, ptAlto = Math.round((842 * alto / ancho) * 100) / 100;
+  const pt = 595, ptAlto = Math.round((595 * alto / ancho) * 100) / 100;
   const enc = new TextEncoder();
   const partes = [], offsets = [];
   let largo = 0;
@@ -487,11 +423,7 @@ async function crearArchivos(d) {
 function textoResumen(d) {
   const L = ['📋 ' + TITULO, '📅 Semana ' + d.semana + ' · ' + ddmmaaaa(d.del) + ' al ' + ddmmaaaa(d.al), '👤 ' + d.responsable, ''];
   d.equipos.forEach((e) => {
-    const partes = DIAS.map(([k, , corto]) => {
-      const x = e.dias[k] || {};
-      return (x.r || x.v) ? corto + ' R:' + (ver(x.r) || '-') + ' V:' + (ver(x.v) || '-') : '';
-    }).filter(Boolean);
-    if (partes.length) L.push('• ' + e.op + ' – ' + e.equipo + (e.peso ? ' (' + ver(e.peso) + ')' : '') + ': ' + partes.join(' · '));
+    if (e.r || e.v) L.push('• ' + e.op + ' – ' + e.equipo + (e.peso ? ' (prog. ' + ver(e.peso) + ')' : '') + ': R ' + (ver(e.r) || '-') + ' · V ' + (ver(e.v) || '-'));
   });
   return L.join('\n');
 }
@@ -511,7 +443,7 @@ async function prepararCompartir(d) {
     archivos = await crearArchivos(d);
     $('btn-img').disabled = false;
     $('btn-pdf').disabled = false;
-    $('compartir-estado').textContent = 'Toca una opción y elige WhatsApp en el menú del teléfono. En el PDF, gira el celular para verlo grande.';
+    $('compartir-estado').textContent = 'Toca una opción y elige WhatsApp en el menú del teléfono.';
   } catch (e) {
     $('compartir-estado').textContent = 'No se pudo preparar el archivo para compartir.';
   }
