@@ -1,6 +1,6 @@
 // ===================== CONFIGURACIÓN =====================
 // URL de la aplicación web de Apps Script de ESTE reporte (termina en /exec).
-const URL_SCRIPT = 'PEGAR_AQUI_LA_URL_DEL_WEB_APP';
+const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbx3HaFY9WsbhmZRVXP07FCCoznECFaiy867mFdco_bqFjIw2UxE3xfxMo6uFFLnnThN/exec';
 
 // Logo para la imagen/PDF (ruta relativa a index.html). Si no existe, se genera sin logo.
 const LOGO = '../img/logo.png';
