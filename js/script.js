@@ -6,7 +6,7 @@ const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbx3HaFY9WsbhmZRVXP07
 const LOGO = '../img/logo.png';
 
 // Títulos de la imagen/PDF
-const TITULO = 'VERIFICACIÓN SEMANAL DE BÁSCULAS';
+const TITULO = 'CONTROL METROLOGICO DIARIO EN BASCULAS DE PLANTA';
 const EMPRESA = 'PRODUCTOS ALIMENTICIOS EL GALPON';
 
 // Número de WhatsApp de destino (opcional), con código de país y sin "+": '573001234567'.
