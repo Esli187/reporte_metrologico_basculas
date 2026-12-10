@@ -25,12 +25,12 @@ const EQUIPOS = [
   { op: 'REEMPAQUE', nombre: 'BASCULA DE PISO' },
   { op: 'MICROS', nombre: 'BASCULA DE PESAJE' },
   { op: 'MICROS', nombre: 'BASCULA DE PISO' },
-  { op: 'BANDAS', nombre: 'BANDA PESADORA PECUARIOS' },
-  { op: 'BANDAS', nombre: 'BANDA PESADORA MASCOTAS' },
+  { op: 'EMPACADORAS DE BANDA PESADORA', nombre: 'BANDA PESADORA PECUARIOS' },
+  { op: 'EMPACADORAS DE BANDA PESADORA', nombre: 'BANDA PESADORA MASCOTAS' },
 ];
 // Las OBSERVACIONES van justo antes de esta operación; lo que sigue queda después de ellas.
 // (Si la quitas de la lista, las observaciones quedan al final.)
-const OBS_ANTES_DE = 'BANDAS';
+const OBS_ANTES_DE = 'EMPACADORAS DE BANDA PESADORA';
 // =========================================================
 
 const $ = (id) => document.getElementById(id);
