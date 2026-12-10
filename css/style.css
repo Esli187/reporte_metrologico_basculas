@@ -35,15 +35,7 @@ input, textarea {
 }
 input:focus, textarea:focus { outline: 2px solid var(--verde); }
 
-/* Selector de día */
-.dias { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px;
-        position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; }
-.dias button {
-  border: 1px solid var(--borde); background: var(--card); color: var(--texto); border-radius: 10px;
-  padding: 10px 0; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; position: relative;
-}
-.dias button[aria-pressed="true"] { background: var(--barra); color: var(--barra-texto); border-color: var(--verde); }
-.dias button .punto { position: absolute; top: 3px; right: 5px; color: var(--verde); font-size: .8rem; }
+/* Ayuda */
 .ayuda { font-size: .85rem; color: var(--gris); margin: 0 0 8px; }
 
 /* Equipos agrupados por operación (un cajón por operación) */
@@ -55,7 +47,6 @@ input:focus, textarea:focus { outline: 2px solid var(--verde); }
 .eq .peso span { font-size: .85rem; color: var(--gris); }
 .rv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .rv label { grid-template-columns: 22px 1fr; align-items: center; gap: 6px; }
-.eq .obs { margin-top: 8px; }
 
 .enviar {
   width: 100%; background: var(--verde); color: #062b14; border: 0; border-radius: 10px;
