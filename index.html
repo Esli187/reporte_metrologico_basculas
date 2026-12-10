@@ -16,11 +16,7 @@
 
   <form id="f" autocomplete="off">
     <div class="card grid">
-      <div class="grid dos">
-        <label>Semana N° <input id="semana" type="number" inputmode="numeric" min="1" max="53" required></label>
-        <label>Del <input id="del" type="date" required></label>
-      </div>
-      <label>Al <input id="al" type="date" required></label>
+      <label>Fecha <input id="fecha" type="date" required></label>
       <label>Responsable de verificación <input id="responsable" required autocomplete="name"></label>
     </div>
 
@@ -32,7 +28,7 @@
 
     <button type="submit" class="enviar" id="enviar">Enviar verificación</button>
     <p id="estado" role="status"></p>
-    <div style="text-align:center"><button type="button" class="enlace" id="btn-nueva">Empezar una semana nueva</button></div>
+    <div style="text-align:center"><button type="button" class="enlace" id="btn-nueva">Limpiar todo el formulario</button></div>
   </form>
 
   <!-- Aparece después de enviar -->
@@ -48,6 +44,6 @@
   </section>
 </main>
 
-<script src="js/script.js?v=1.1"></script>
+<script src="js/script.js?v=1.2"></script>
 </body>
 </html>
