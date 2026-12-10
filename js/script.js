@@ -23,14 +23,20 @@ const EQUIPOS = [
   { op: 'ENMELAZADOS', nombre: 'BASCULA PT' },
   { op: 'MASCOTA', nombre: 'BASCULA DE PISO' },
   { op: 'REEMPAQUE', nombre: 'BASCULA DE PISO' },
-  { op: 'MICROSS', nombre: 'BASCULA DE PISO' },
+  { op: 'MICROS', nombre: 'BASCULA DE PESAJE' },
+  { op: 'MICROS', nombre: 'BASCULA DE PISO' },
+  { op: 'BANDAS', nombre: 'BANDA PESADORA PECUARIOS' },
+  { op: 'BANDAS', nombre: 'BANDA PESADORA MASCOTAS' },
 ];
+// Las OBSERVACIONES van justo antes de esta operación; lo que sigue queda después de ellas.
+// (Si la quitas de la lista, las observaciones quedan al final.)
+const OBS_ANTES_DE = 'BANDAS';
 // =========================================================
 
 const $ = (id) => document.getElementById(id);
 const f = $('f');
 const CLAVE = $('clave').value;
-const BORRADOR = 'borrador_basculas_v2';
+const BORRADOR = 'borrador_basculas_v3';
 
 const el = (tag, props = {}, ...hijos) => {
   const n = document.createElement(tag);
@@ -56,20 +62,7 @@ function ver(v) {
 const iso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const ddmmaaaa = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s.split('-').reverse().join('/') : String(s || ''));
 const soloAscii = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_');
-function semanaISO(d) {
-  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const n = t.getUTCDay() || 7;
-  t.setUTCDate(t.getUTCDate() + 4 - n);
-  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
-  return Math.ceil(((t - y0) / 86400000 + 1) / 7);
-}
-function lunesDe(d) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-function fijarSemana(lunes) {
-  const sab = new Date(lunes.getFullYear(), lunes.getMonth(), lunes.getDate() + 5);
-  $('del').value = iso(lunes);
-  $('al').value = iso(sab);
-  $('semana').value = semanaISO(lunes);
-}
+const hoy = () => iso(new Date());
 
 // ----------------------------- Formulario -----------------------------
 function recalcularV(card) {
@@ -79,12 +72,18 @@ function recalcularV(card) {
   v.value = (r.value.trim() !== '' && !isNaN(real) && !isNaN(peso)) ? String(Math.round((real - peso) * 100) / 100).replace('.', ',') : '';
 }
 
+function tarjetaObs() {
+  const ta = el('textarea', { id: 'observaciones', rows: 4, maxLength: 1000, placeholder: 'Novedades de la verificación (opcional)' });
+  return el('div', { className: 'card grupo' }, el('div', { className: 'titulo', textContent: 'OBSERVACIONES' }), ta);
+}
+
 function construir() {
   const cont = $('equipos');
-  let grupo = null, opActual = null;
+  let grupo = null, opActual = null, obsPuesta = false;
   EQUIPOS.forEach((e, i) => {
     if (e.op !== opActual) {                        // una operación nueva = un cajón nuevo
       opActual = e.op;
+      if (e.op === OBS_ANTES_DE && !obsPuesta) { cont.append(tarjetaObs()); obsPuesta = true; }
       grupo = el('div', { className: 'card grupo' }, el('div', { className: 'titulo', textContent: e.op }));
       cont.append(grupo);
     }
@@ -107,12 +106,14 @@ function construir() {
       el('label', {}, el('span', { textContent: 'R:' }), r), el('label', {}, el('span', { textContent: 'V:' }), v)));
     grupo.append(card);
   });
+  if (!obsPuesta) cont.append(tarjetaObs());
 }
 
 function leer() {
   const d = {
-    semana: $('semana').value, del: $('del').value, al: $('al').value,
-    responsable: $('responsable').value.trim(), equipos: [],
+    fecha: $('fecha').value,
+    responsable: $('responsable').value.trim(),
+    observaciones: $('observaciones').value.trim(), equipos: [],
   };
   document.querySelectorAll('.eq').forEach((card, i) => {
     d.equipos.push({ op: EQUIPOS[i].op, equipo: EQUIPOS[i].nombre,
@@ -124,7 +125,8 @@ function leer() {
 }
 
 function aplicar(d) {
-  $('semana').value = d.semana || ''; $('del').value = d.del || ''; $('al').value = d.al || '';
+  $('fecha').value = d.fecha || '';
+  $('observaciones').value = d.observaciones || '';
   $('responsable').value = d.responsable || '';
   (d.equipos || []).forEach((e, i) => {
     const card = document.querySelectorAll('.eq')[i];
@@ -146,24 +148,28 @@ function cargarBorrador() {
   try { const t = localStorage.getItem(BORRADOR); return t ? JSON.parse(t) : null; } catch (e) { return null; }
 }
 f.addEventListener('input', guardarBorrador);
-$('del').addEventListener('change', () => {
-  const v = $('del').value;
-  if (!v) return;
-  const [a, m, dd] = v.split('-').map(Number);
-  fijarSemana(new Date(a, m - 1, dd));
-  guardarBorrador();
-});
 
-function nuevaSemana() {
+/** Deja listo el siguiente día: borra pesos reales, variaciones y observaciones; conserva pesos programados y responsable. */
+function limpiarDia() {
+  document.querySelectorAll('.eq').forEach((card) => {
+    card.querySelector('[data-k="r"]').value = '';
+    const v = card.querySelector('[data-k="v"]');
+    v.value = ''; v.dataset.manual = '0';
+  });
+  $('observaciones').value = '';
+  $('fecha').value = hoy();
+}
+
+function limpiarTodo() {
   f.reset();
-  document.querySelectorAll('.eq .rv [data-k="v"]').forEach((v) => { v.dataset.manual = '0'; });
-  fijarSemana(lunesDe(new Date()));
+  document.querySelectorAll('.eq [data-k="v"]').forEach((v) => { v.dataset.manual = '0'; });
+  $('fecha').value = hoy();
   try { localStorage.removeItem(BORRADOR); } catch (e) { /* ignorar */ }
   $('compartir').hidden = true;
   mostrar('');
 }
 $('btn-nueva').addEventListener('click', () => {
-  if (confirm('¿Empezar una semana nueva? Se limpia el formulario de este celular; los datos ya enviados a la hoja no se borran.')) nuevaSemana();
+  if (confirm('¿Limpiar todo el formulario, incluidos los pesos programados? Lo que ya se envió a la hoja no se borra.')) limpiarTodo();
 });
 
 function mostrar(texto, error) {
@@ -187,13 +193,13 @@ f.addEventListener('submit', async (ev) => {
     const r = await fetch(URL_SCRIPT, { method: 'POST', body: JSON.stringify({ clave: CLAVE, ...datos }) });
     const j = await r.json();
     if (j.ok) {
-      mostrar('✅ Verificación guardada. Puedes seguir llenando otros días y volver a enviar: se actualiza la misma semana.');
+      mostrar('✅ Verificación guardada. Si corriges algo, vuelve a enviar: el Historial conserva cada envío.');
       prepararCompartir(datos);
     } else {
       mostrar('⚠️ ' + (j.error || 'No se pudo guardar'), true);
     }
   } catch (err) {
-    mostrar('⚠️ No se pudo confirmar el envío. Pulsa "Enviar" de nuevo: no se duplica, se actualiza.', true);
+    mostrar('⚠️ No se pudo confirmar el envío. Revisa la conexión y pulsa "Enviar" de nuevo (si ya se había guardado, el Historial tendrá un registro repetido).', true);
   } finally {
     boton.disabled = false;
   }
@@ -285,9 +291,9 @@ function pintar(ctx, d, dibujar) {
   if (EMPRESA) { fuente(20); texto(EMPRESA, xT, yt + 2, '#b8c4d4'); }
   y += altoEnc + 5 + 16;
 
-  // --- Semana, fechas, responsable ---
-  const info = [['Semana N°', String(d.semana || '')], ['Del', ddmmaaaa(d.del)], ['Al', ddmmaaaa(d.al)], ['Responsable de verificación', d.responsable]];
-  const anchos = [150, 170, 170, U - 28 - 150 - 170 - 170];
+  // --- Fecha y responsable ---
+  const info = [['Fecha', ddmmaaaa(d.fecha)], ['Responsable de verificación', d.responsable]];
+  const anchos = [250, U - 28 - 250];
   fuente(24, 'bold');
   const lins = info.map((c, i) => envolver(ctx, c[1], anchos[i] - 14));
   const altoInfo = 16 + 24 + Math.max(...lins.map((l) => l.length)) * 30 + 14;
@@ -301,50 +307,73 @@ function pintar(ctx, d, dibujar) {
   });
   y += altoInfo + 16;
 
-  // --- Tabla: Operación | Equipo | Peso prog. | Real (R) | Variación (V) ---
+  // --- Tablas: Operación | Equipo | Peso prog. | Real (R) | Variación (V) ---
   const wOp = 190, wEq = 230, wPeso = 130, wR = 145, wV = U - wOp - wEq - wPeso - wR;
   const xOp = M, xEq = xOp + wOp, xPeso = xEq + wEq, xR = xPeso + wPeso, xV = xR + wR;
-  const altoCab = 52;
-  rect(M, y, U, altoCab, 12, COLOR.azul);
-  fuente(17, 'bold');
-  [['OPERACIÓN', xOp, wOp], ['EQUIPO', xEq, wEq], ['PESO PROG.', xPeso, wPeso], ['REAL (R)', xR, wR], ['VARIACIÓN (V)', xV, wV]]
-    .forEach(([t, x, w]) => texto(t, x + w / 2, y + altoCab / 2, '#ffffff', 'center'));
-  y += altoCab;
 
-  fuente(17);
-  const filas = d.equipos.map((e) => Math.max(54, envolver(ctx, e.equipo, wEq - 16).length * 22 + 16));
-  const altoTabla = filas.reduce((s, h) => s + h, 0);
-  rect(M, y, U, altoTabla, 0, COLOR.tarjeta);
+  const tabla = (lista) => {
+    const altoCab = 52;
+    rect(M, y, U, altoCab, 12, COLOR.azul);
+    fuente(17, 'bold');
+    [['OPERACIÓN', xOp, wOp], ['EQUIPO', xEq, wEq], ['PESO PROG.', xPeso, wPeso], ['REAL (R)', xR, wR], ['VARIACIÓN (V)', xV, wV]]
+      .forEach(([t, x, w]) => texto(t, x + w / 2, y + altoCab / 2, '#ffffff', 'center'));
+    y += altoCab;
 
-  let yy = y;
-  d.equipos.forEach((e, i) => {
-    const h = filas[i];
-    const ultimoGrupo = i === d.equipos.length - 1 || d.equipos[i + 1].op !== e.op;
-    const primeroGrupo = i === 0 || d.equipos[i - 1].op !== e.op;
+    fuente(17);
+    const filas = lista.map((e) => Math.max(54, envolver(ctx, e.equipo, wEq - 16).length * 22 + 16));
+    const altoTabla = filas.reduce((s, h) => s + h, 0);
+    rect(M, y, U, altoTabla, 0, COLOR.tarjeta);
 
-    fuente(17, 'normal', 'italic');
-    envolver(ctx, e.equipo, wEq - 16).forEach((l, k, arr) =>
-      texto(l, xEq + wEq / 2, yy + h / 2 - ((arr.length - 1) * 22) / 2 + k * 22, COLOR.texto, 'center'));
-    fuente(19);
-    texto(ver(e.peso), xPeso + wPeso / 2, yy + h / 2, COLOR.texto, 'center');
-    fuente(19, 'bold');
-    texto(ver(e.r), xR + wR / 2, yy + h / 2, COLOR.texto, 'center');
-    texto(ver(e.v), xV + wV / 2, yy + h / 2, COLOR.texto, 'center');
+    let yy = y;
+    lista.forEach((e, i) => {
+      const h = filas[i];
+      const ultimoGrupo = i === lista.length - 1 || lista[i + 1].op !== e.op;
+      const primeroGrupo = i === 0 || lista[i - 1].op !== e.op;
 
-    if (primeroGrupo) {                               // operación: celda combinada por grupo
-      let n = 1;
-      while (i + n < d.equipos.length && d.equipos[i + n].op === e.op) n++;
-      const hGrupo = filas.slice(i, i + n).reduce((s, x) => s + x, 0);
-      fuente(18, 'bold', 'italic');
-      envolver(ctx, e.op, wOp - 16).forEach((l, k, arr) =>
-        texto(l, xOp + wOp / 2, yy + hGrupo / 2 - ((arr.length - 1) * 23) / 2 + k * 23, COLOR.texto, 'center'));
-    }
-    yy += h;
-    linea(xEq, yy, M + U, yy);
-    if (ultimoGrupo) linea(xOp, yy, xEq, yy);
-  });
-  [xOp, xEq, xPeso, xR, xV, M + U].forEach((x) => linea(x, y, x, y + altoTabla));
-  y += altoTabla + 18;
+      fuente(17, 'normal', 'italic');
+      envolver(ctx, e.equipo, wEq - 16).forEach((l, k, arr) =>
+        texto(l, xEq + wEq / 2, yy + h / 2 - ((arr.length - 1) * 22) / 2 + k * 22, COLOR.texto, 'center'));
+      fuente(19);
+      texto(ver(e.peso), xPeso + wPeso / 2, yy + h / 2, COLOR.texto, 'center');
+      fuente(19, 'bold');
+      texto(ver(e.r), xR + wR / 2, yy + h / 2, COLOR.texto, 'center');
+      texto(ver(e.v), xV + wV / 2, yy + h / 2, COLOR.texto, 'center');
+
+      if (primeroGrupo) {                               // operación: celda combinada por grupo
+        let n = 1;
+        while (i + n < lista.length && lista[i + n].op === e.op) n++;
+        const hGrupo = filas.slice(i, i + n).reduce((s, x) => s + x, 0);
+        fuente(18, 'bold', 'italic');
+        envolver(ctx, e.op, wOp - 16).forEach((l, k, arr) =>
+          texto(l, xOp + wOp / 2, yy + hGrupo / 2 - ((arr.length - 1) * 23) / 2 + k * 23, COLOR.texto, 'center'));
+      }
+      yy += h;
+      linea(xEq, yy, M + U, yy);
+      if (ultimoGrupo) linea(xOp, yy, xEq, yy);
+    });
+    [xOp, xEq, xPeso, xR, xV, M + U].forEach((x) => linea(x, y, x, y + altoTabla));
+    y += altoTabla + 18;
+  };
+
+  // Primera tabla, luego las observaciones y, después de ellas, la tabla de la operación OBS_ANTES_DE (Bandas)
+  const iObs = d.equipos.findIndex((e) => e.op === OBS_ANTES_DE);
+  const antes = iObs < 0 ? d.equipos : d.equipos.slice(0, iObs);
+  const despues = iObs < 0 ? [] : d.equipos.slice(iObs);
+  if (antes.length) tabla(antes);
+
+  rect(M, y, U, 46, 12, COLOR.verde);
+  rect(M + 6, y, U - 6, 46, 12, COLOR.azul);
+  fuente(20, 'bold'); texto('OBSERVACIONES', M + 24, y + 23, '#ffffff');
+  y += 46 + 8;
+  fuente(19);
+  const lObs = d.observaciones ? envolver(ctx, d.observaciones, U - 36) : [];
+  const altoObs = Math.max(56, lObs.length * 27 + 26);
+  rect(M, y, U, altoObs, 12, COLOR.tarjeta);
+  if (lObs.length) lObs.forEach((l, k) => texto(l, M + 18, y + 27 + k * 27, COLOR.texto));
+  else texto('—', M + 18, y + 28, COLOR.gris);
+  y += altoObs + 18;
+
+  if (despues.length) tabla(despues);
 
   const n = new Date(), dos = (v) => String(v).padStart(2, '0');
   const ahora = dos(n.getDate()) + '/' + dos(n.getMonth() + 1) + '/' + n.getFullYear() + ' ' + dos(n.getHours()) + ':' + dos(n.getMinutes());
@@ -406,7 +435,7 @@ function armarPdf(jpeg, ancho, alto) {
 }
 
 async function crearArchivos(d) {
-  const base = 'Verificacion_basculas_semana_' + soloAscii(d.semana || 'X');
+  const base = 'Verificacion_basculas_' + soloAscii(d.fecha || 'sin_fecha');
   const intento = async () => {
     const lienzo = await crearLienzo(d);
     const png = await aBlob(lienzo, 'image/png');
@@ -421,10 +450,11 @@ async function crearArchivos(d) {
 }
 
 function textoResumen(d) {
-  const L = ['📋 ' + TITULO, '📅 Semana ' + d.semana + ' · ' + ddmmaaaa(d.del) + ' al ' + ddmmaaaa(d.al), '👤 ' + d.responsable, ''];
+  const L = ['📋 ' + TITULO, '📅 ' + ddmmaaaa(d.fecha), '👤 ' + d.responsable, ''];
   d.equipos.forEach((e) => {
     if (e.r || e.v) L.push('• ' + e.op + ' – ' + e.equipo + (e.peso ? ' (prog. ' + ver(e.peso) + ')' : '') + ': R ' + (ver(e.r) || '-') + ' · V ' + (ver(e.v) || '-'));
   });
+  if (d.observaciones) L.push('', '📝 ' + d.observaciones);
   return L.join('\n');
 }
 
@@ -481,5 +511,9 @@ $('btn-cerrar').addEventListener('click', () => { $('compartir').hidden = true; 
 // ----------------------------- Inicio -----------------------------
 construir();
 const borrador = cargarBorrador();
-if (borrador && borrador.del) aplicar(borrador);
-else fijarSemana(lunesDe(new Date()));
+if (borrador && borrador.fecha) {
+  aplicar(borrador);
+  if (borrador.fecha !== hoy()) limpiarDia();   // borrador de otro día: se conservan pesos programados y responsable
+} else {
+  $('fecha').value = hoy();
+}
