@@ -28,22 +28,22 @@
 
     <button type="submit" class="enviar" id="enviar">Enviar verificación</button>
     <p id="estado" role="status"></p>
-    <div style="text-align:center"><button type="button" class="enlace" id="btn-nueva">Limpiar todo el formulario</button></div>
+    <div style="text-align:center"><button type="button" class="enlace" id="btn-nueva">Limpiar todo el formulario (no borra lo ya guardado en la hoja)</button></div>
   </form>
 
   <!-- Aparece después de enviar -->
   <section id="compartir" class="card compartir" hidden>
     <strong>Compartir esta verificación por WhatsApp</strong>
-    <p id="compartir-estado">Preparando imagen y PDF…</p>
+    <p id="compartir-estado">Preparando imagen y HTML…</p>
     <div class="acciones">
       <button type="button" id="btn-img" disabled>🖼️ Compartir imagen</button>
-      <button type="button" id="btn-pdf" disabled>📄 Compartir PDF</button>
+      <button type="button" id="btn-html" disabled>🌐 Compartir reporte HTML</button>
       <button type="button" id="btn-texto" class="wa" hidden>💬 Enviar resumen en texto al número de destino</button>
     </div>
     <button type="button" id="btn-cerrar" class="enlace">Cerrar</button>
   </section>
 </main>
 
-<script src="js/script.js?v=1.2"></script>
+<script src="js/script.js?v=1.3"></script>
 </body>
 </html>
